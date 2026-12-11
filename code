@@ -1,0 +1,83 @@
+.include "m32def.inc"
+
+.org 0x0000
+    rjmp RESET
+
+RESET:
+    ldi r16, high(RAMEND)
+    out SPH, r16
+    ldi r16, low(RAMEND)
+    out SPL, r16
+
+    clr r1
+
+    ldi r16, 0xFF
+    out DDRC, r16
+
+    clr r16
+    out PORTC, r16
+
+    cbi DDRD, PD2
+    sbi PORTD, PD2
+
+    ldi r16, (1<<CS02)|(1<<CS00)
+    out TCCR0, r16
+
+MAIN:
+    sbic PIND, PD2
+    rjmp MAIN
+
+    rcall DEBOUNCE
+
+    sbic PIND, PD2
+    rjmp MAIN
+
+    in r18, TCNT0
+
+GENERATE:
+    cpi r18, 6
+    brlo RESULT
+
+    subi r18, 6
+    rjmp GENERATE
+
+RESULT:
+    inc r18
+
+    ldi ZL, low(DICE_TABLE*2)
+    ldi ZH, high(DICE_TABLE*2)
+
+    add ZL, r18
+    adc ZH, r1
+
+    dec ZL
+    sbci ZH, 0
+
+    lpm r16, Z
+    out PORTC, r16
+
+WAIT_RELEASE:
+    sbis PIND, PD2
+    rjmp WAIT_RELEASE
+
+    rcall DEBOUNCE
+    rjmp MAIN
+
+DEBOUNCE:
+    ldi r20, 100
+
+DELAY_LOOP:
+    ldi r21, 255
+
+INNER_LOOP:
+    dec r21
+    brne INNER_LOOP
+
+    dec r20
+    brne DELAY_LOOP
+
+    ret
+
+DICE_TABLE:
+    .db 0x06, 0x5B, 0x4F
+    .db 0x66, 0x6D, 0x7D
